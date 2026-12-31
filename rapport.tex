@@ -369,6 +369,18 @@ Les paramètres choisis correspondent à mon problème, mais il est possible de 
 
 Le code source de ce rapport, en \LaTeX, se trouve également sur GitHub.
 
+\section{Conclusion}
+\label{sec:conclusion}
+% Bilan, limites et perspectives.
+Ce travail a permis de modéliser et de simuler la diffusion de la chaleur dans le manche d'une cuillère en une dimension d'espace et de temps, en comparant l'inox et le bois sur une durée de $600\,\text{s}$.
+Les résultats confirment que la différence marquée de diffusivité thermique explique pourquoi la chaleur se diffuse rapidement le long du manche métallique tout en restant confinée près de la source chaude dans le cas du bois.
+
+Sur le plan numérique, l'utilisation du stockage creux CSR et des schémas explicite et implicite (avec résolution itérative par Jacobi, dont la convergence est assurée par la dominance diagonale stricte de la matrice du système) permet d'obtenir des profils cohérents tout en maîtrisant l'empreinte mémoire.
+
+Le modèle présente toutefois plusieurs limites : l'approche est unidimensionnelle, la soupe est supposée à température constante ($80\,^\circ\text{C}$) sans refroidissement, et les conditions de Dirichlet ne tiennent pas compte des échanges avec l'air ambiant ni du chauffage indirect par la vapeur.
+
+Des perspectives naturelles consisteraient à introduire des conditions aux limites plus réalistes, à étudier l'évolution dans le temps (et pas seulement à $t = T$), ou à comparer d'autres méthodes itératives comme Gauss-Seidel et la relaxation.
+
 \section{Déclaration d'assistance par IA}
 Dans le cadre de ce devoir, je déclare avoir eu recours à une assistance par IA
 pour reformuler certains passages dans un registre plus formel.
@@ -379,10 +391,6 @@ aussi fidèle que possible au comportement réel.
 
 Je me suis servie de l'IA pour savoir comment ajouter les contributions des conditions aux bords,
 car dans le cours de Calcul Scientifique 1 nous avons utilisé des conditions aux bords de Dirichlet homogènes nulles.
-
-\section{Conclusion}
-\label{sec:conclusion}
-% Bilan, limites et perspectives.
 
 \section{Bibliographie}
 \label{sec:bibliographie}
