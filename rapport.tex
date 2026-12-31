@@ -58,7 +58,7 @@ Les objectifs de ce devoir maison sont :
 \begin{itemize}
   \item Modéliser le problème de la cuillère par l'équation de la chaleur en une dimension d'espace et de temps
   \item Implémenter cette modélisation en Python, en utilisant un stockage creux de matrices
-  \item Utiliser plusieurs méthodes de résolution (directes, itératives) et vérifier la convergence des méthodes itératives
+  \item Utiliser plusieurs méthodes de résolution (schéma explicite, implicite avec une méthode itérative) et vérifier la convergence pour la méthode itérative
   \item Afficher des résultats sous forme graphique et les expliquer
   \item Comparer les résultats obtenus en modélisant une cuillère en métal, et une cuillère en bois
 \end{itemize}
@@ -75,7 +75,7 @@ L'équation de la chaleur en une dimension d'espace et une dimension de temps es
   \frac{\partial u}{\partial t} (x,t) = \alpha \frac{\partial^2 u}{\partial x^2} (x,t)
   \label{eq:diffusion}
 \end{equation}
-Avec $ x \in [a,b] \subset \mathbb{R} $ et $ t \in [0,T] \subset R^+ $
+Avec $ x \in [a,b] \subset \mathbb{R} $ et $ t \in [0,T] \subset \mathbb{R}^+ $
 
 Le choix de la 1D en espace s'explique par le fait que le manche d'une cuillère peut être apparenté à une barre,
 et donc à un problème en une dimension d'espace.
@@ -114,7 +114,7 @@ En se servant du cours de Calcul scientifique 1, nous trouvons deux discrétisat
 
 \begin{equation}
 \label{discretisation:explicite}
-  U^{n+1} = (Id + \frac{\alpha \Delta t}{(\Delta x)^2} A)U^n
+  U^{n+1} = (Id + \frac{\alpha \Delta t}{(\Delta x)^2} A)U^n + b^n
   \tag{$D_{\text{exp}}$}
 \end{equation}
 
@@ -122,25 +122,25 @@ et
 
 \begin{equation}
 \label{discretisation:implicite}
-  (Id - \frac{\alpha \Delta t}{(\Delta x)^2} A)U^{n+1} = U^n
+  (Id - \frac{\alpha \Delta t}{(\Delta x)^2} A)U^{n+1} = U^n + b^{n+1}
   \tag{$D_{\text{imp}}$}
 \end{equation}
 
-Soit $N$ le nombre d'intervalles de notre maillage en espace, avec le pas $\Delta x = \frac{b-a}{N}$. 
+Soit $N + 2$ le nombre de points de notre maillage en espace, avec le pas $\Delta x = \frac{b-a}{N+1}$. 
 Notons $u_i^n \approx u(x_i, t_n)$ l'approximation de la température au nœud d'espace $x_i = a + i\Delta x$ et au temps $t_n = n\Delta t$.
 
-Le vecteur des températures intérieures $U^n$ de taille $N-1$ s'écrit :
+Le vecteur des températures intérieures $U^n$ de taille $N$ s'écrit :
 $$
 U^n =
 \begin{pmatrix}
 u_1^n \\
 u_2^n \\
 \vdots \\
-u_{N-1}^n
+u_N^n
 \end{pmatrix}
 $$
 
-La matrice $A$ de taille $(N-1) \times (N-1)$ est la matrice tridiagonale associée aux points intérieurs :
+La matrice $A$ de taille $N \times N$ est la matrice tridiagonale associée aux points intérieurs :
 $$
 A = 
 \begin{pmatrix}
@@ -152,9 +152,9 @@ A =
 \end{pmatrix}
 $$
 
-Les conditions aux limites de Dirichlet ($u_0^n = T_{\text{soupe}}$ et $u_N^n = T_{\text{ambiante}}$) sont quant à elles injectées directement dans le second membre des schémas.
+Les conditions aux limites de Dirichlet ($u_0^n = T_{\text{soupe}}$ et $u_{N+1}^n = T_{\text{ambiante}}$) sont quant à elles injectées directement dans le second membre des schémas.
 
-Précisons qu'ici, les exposants sur $U$ indiquent l'indice du temps, et non une puissance.
+Précisons qu'ici, les exposants sur $U$ et $b$ indiquent l'indice du temps, et non une puissance.
 
 Par le cours de Calcul scientifique 1, on rappelle que la condition de stabilité pour le schéma explicite est :
 $$0 \le \Delta t \le \frac{(\Delta x)^2}{2 \alpha}$$
@@ -185,7 +185,7 @@ et $c$ sa capacité thermique massique.
   \label{tab:proprietes_thermiques}
   \begin{tabular}{|l|c|c|c|c|}
     \hline
-    \textbf{Matériau} & \textbf{Masse volumique $\rho$} & \textbf{Conductivité $k$} & \textbf{Capacité massique $c$} & \textbf{Diffusivité $\alpha$} \\
+    \textbf{Matériau} & \textbf{Masse volumique $\rho$} & \textbf{Conductivité $\lambda$} & \textbf{Capacité massique $c$} & \textbf{Diffusivité $\alpha$} \\
      & ($\text{kg}/\text{m}^3$) & ($\text{W}\cdot\text{m}^{-1}\cdot\text{K}^{-1}$) & ($\text{J}\cdot\text{kg}^{-1}\cdot\text{K}^{-1}$) & ($\text{m}^2/\text{s}$) \\
     \hline
     Inox & $7\,900$ & $15$ & $500$ & $\approx 3,80 \times 10^{-6}$ \\
@@ -230,14 +230,156 @@ Les choix de conditions aux limites et initiale expliqués à la section \ref{se
 \label{sec:implementation_python}
 % Discrétisation, schémas explicite/implicite, stockage CSR, solveurs (LU, Jacobi, Gauss-Seidel).
 
+Pour implémenter ce problème en Python, il nous faut discrétiser l'intervalle d'espace et l'intervalle de temps.
+On utilse alors la fonction linspace de Numpy pour fractionner l'intervalle d'espace en sous-intervalles réguliers.
+J'ai choisi $N = 100$ et $N + 2$ points pour l'intervalle d'espace discrétisé, mais le choix de $N$ est libre : plus $N$ est grand, plus la discrétisation sera fine.
+
+Disons que le manche de la cuillère mesure 20cm, on peut alors choisir $a = 0$ et $b = 0.20$ (mètres).
+
+On aimerait comparer les températures au bout d'un certain temps, pour que la chaleur ait eu le temps de se diffuser dans chaque matériau, c'est pourquoi j'ai choisi $T = 600$ secondes, ce qui équivaut à 10 minutes.
+
+La fonction delta\_t permet de calculer les pas de temps pour respecter la condition CFL ($0 \le \Delta t \le \frac{(\Delta x)^2}{2 \alpha}$)
+
+\subsection{Schéma Explicite}
+
+Regardons pas à pas ce que fait la fonction resolution\_explicite :
+
+On commence par discrétiser l'espace $[a,b]$ en $N + 2$ points régulièrement espacés, avec un pas d'espace $\Delta x$ que l'on retrouve en prenant la différence entre un point et le point qui le précède.
+
+Ensuite, on calcule le pas de temps $\Delta t$ à l'aide de la fonction delta\_t, pour respecter la condition CFL.
+
+Il est nécessaire de faire assez d'itérations pour arriver à l'instant $T$ voulu, alors on calcule nbi, le nombre d'itérations, en divisant $T$ par notre $\Delta t$ et en arrondissant à l'entier supérieur.
+
+On doit ensuite assembler la matrice creuse $M = Id + rA$ au format CSR (La description de ce format de stockage creux se trouve dans la partie \ref{sub:CSR}), \\
+Où $r = \frac{\alpha \Delta t}{(\Delta x)^2}$ et $A$ est une matrice tridiagonale de taille $N \times N$. 
+
+$M$ représente la matrice avec laquelle on va effectuer le produit matrice-vecteur avec $U$, pour obtenir le vecteur $U$ mis à jour, en suivant le schéma explicite \eqref{discretisation:explicite}.
+
+On initialise le vecteur initial avec les conditions initiales, et en donnant les conditions aux bords :
+\begin{itemize}
+  \item Le bord gauche, $a$, est plongé dans la soupe. Il est donc à 80°C
+  \item Le bord droit, $b$, est à température ambiante, donc à 21°C 
+  \item Le manche, au départ, est entièrement à température ambiante, donc à 21°C 
+\end{itemize}
+
+Finalement, il suffit de faire une boucle constituée de nbi itérations, en mettant à jour le vecteur des solutions $U$ à chaque pas de temps.
+Il ne faut pas oublier de faire entrer en jeu les conditions aux bords en ajoutant le vecteur rhs\_bord au produit matrice-vecteur.
+
+Le vecteur $U$ renvoyé correspond donc au vecteur des solutions approchées au temps $T$.
+
+\subsection{Schéma Implicite}
+\label{sub:schema_implicite}
+
+Contrairement au schéma explicite \eqref{discretisation:explicite} qui calcule directement $U^{n+1}$ par un produit matrice-vecteur, le schéma implicite \eqref{discretisation:implicite} impose de résoudre, à chaque pas de temps un système linéaire de dimension $N \times N$ :
+$$
+K\,U^{n+1} = d^{n+1},
+$$
+où l'on a posé $r = \frac{\alpha\,\Delta t}{(\Delta x)^2}$, la matrice creuse au format CSR
+$$
+K = \mathrm{Id}_N - r\,A,
+$$
+et le second membre regroupant l'état intérieur précédent et la contribution des conditions aux limites de Dirichlet :
+$$
+d^{n+1} = U^n + b^{n+1}.
+$$
+
+L'avantage majeur de ce schéma est sa stabilité inconditionnelle en temps : le pas de temps $\Delta t = T / \texttt{nt}$ n'est plus limité par la condition de stabilité du schéma explicite, ce qui permet de choisir librement le nombre de pas de temps \texttt{nt} (en contrepartie d'un coût calculatoire supérieur à chaque itération temporelle dû à la résolution du système linéaire).
+
+Dans notre implémentation en Python, nous résolvons ce système à chaque pas de temps par la méthode itérative de Jacobi. 
+En reprenant la décomposition du cours pour un système $K\,x = b$ (avec $M = D$, la diagonale de $K$, et $N = E + F = D - K$, la partie hors diagonale), la suite des itérés est définie par :
+$$
+x^{(k+1)} = D^{-1}(E + F)\,x^{(k)} + D^{-1}b.
+$$
+Concrètement, la fonction \texttt{jacobi} :
+\begin{itemize}
+  \item conserve la matrice \texttt{K} au format creux CSR et effectue le produit \texttt{EF.dot(x)} sans passer en matrice dense ;
+  \item initialise l'algorithme avec l'état intérieur courant (\texttt{x0 = U[1:-1]}), ce qui fournit un point de départ déjà proche de la solution recherchée à chaque pas de temps ;
+  \item s'arrête dès que l'écart entre deux itérés successifs vérifie $\|x^{(k+1)} - x^{(k)}\|_\infty < \texttt{tol}$ (avec $\texttt{tol} = 10^{-8}$), ou lorsqu'un nombre maximal d'itérations max\_iter est atteint.
+\end{itemize}
+
+La matrice $K = \mathrm{Id}_N - r\,A \in \mathbb{R}^{N \times N}$, avec $r = \frac{\alpha\,\Delta t}{(\Delta x)^2} > 0$, est une matrice tridiagonale dont les coefficients valent $k_{ii} = 1 + 2r$ sur la diagonale principale et $k_{i,i-1} = k_{i,i+1} = -r$ sur les deux codiagonales (les autres entrées étant nulles). 
+
+$$
+K =
+\begin{pmatrix}
+1 + 2r & -r     & 0      & \cdots & 0 \\
+-r     & 1 + 2r & -r     & \ddots & \vdots \\
+0      & -r     & 1 + 2r & \ddots & 0 \\
+\vdots & \ddots & \ddots & \ddots & -r \\
+0      & \cdots & 0      & -r     & 1 + 2r
+\end{pmatrix}
+$$
+
+Comme $r > 0$, on a $|k_{ii}| = 1 + 2r$ sur chaque ligne $i \in \{1,\dots,N\}$. Pour les lignes intérieures ($2 \le i \le N-1$), la somme des valeurs absolues des termes hors diagonale vaut $|k_{i,i-1}| + |k_{i,i+1}| = 2r$, ce qui donne $|k_{ii}| = 1 + 2r > 2r = \sum_{j \neq i} |k_{ij}|$. 
+
+Aux extrémités ($i = 1$ et $i = N$), il n'y a qu'un seul coefficient hors diagonale de module $r$, d'où $|k_{1,1}| = 1 + 2r > r$ et $|k_{N,N}| = 1 + 2r > r$. La matrice $K$ est donc à diagonale strictement dominante pour tout $r > 0$, ce qui garantit la convergence de la méthode de Jacobi d'après le théorème du cours.
+
+Le vecteur $U$ renvoyé par resolution\_implicite correspond ainsi à l'approximation de la température le long du manche à l'instant final $T$.
+
+\subsection{Stockage Creux CSR}
+\label{sub:CSR}
+
+Comme défini dans le cours, le stockage CSR (\emph{Compressed Sparse Row}) représente une matrice creuse à l'aide de trois vecteurs :
+\begin{itemize}
+  \item le vecteur $V$ des valeurs non nulles parcourues de gauche à droite et de haut en bas ;
+  \item le vecteur $C$ des indices de colonnes correspondants ;
+  \item le vecteur $R$ des indices dans $V$ marquant le début de chaque ligne, terminé par le nombre total de coefficients non nuls (\texttt{nnz}).
+\end{itemize}
+
+Cette structure évite de stocker les zéros d'une matrice creuse comme la matrice tridiagonale $A \in \mathbb{R}^{N \times N}$, ce qui réduit l'empreinte mémoire et accélère les opérations d'algèbre linéaire.
+
+Dans notre implémentation Python, nous n'assemblons pas ces trois vecteurs à la main : nous déléguons cette représentation à scipy.sparse en précisant format="csr".
+
+Concrètement :
+\begin{itemize}
+  \item sps.eye(N, format="csr") et sps.diags([1, -2, 1], [-1, 0, 1], shape=(N, N), format="csr") construisent directement les matrices au format CSR ;
+  \item M = (I + r * A).tocsr() est également conservé au format CSR afin d'effectuer efficacement le produit matrice-vecteur à chaque pas de temps.
+\end{itemize}
+
 \section{Résultats numériques}
 \label{sec:resultats_numeriques}
 % Profils de température, comparaison des performances des solveurs, analyse de sensibilité.
 
+Comparons les résultats obtenus par les deux méthodes :
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{images/comparaison_methodes.png}
+  \caption{Comparaison des méthodes explicite et implicite avec Jacobi}
+  \label{fig:comparaison_methodes}
+\end{figure}
+
+Sur la figure \ref{fig:comparaison_methodes}, les deux méthodes (explicite à gauche et implicite avec Jacobi à droite) produisent des profils de température très proches à $t = 600\,\text{s}$ :
+
+\begin{itemize}
+  \item \textbf{Effet du matériau (inox vs bois) :} la diffusivité thermique de l'inox ($\alpha_{\text{métal}} \approx 3,80 \times 10^{-6}\,\text{m}^2/\text{s}$) étant environ 17 fois plus élevée que celle du bois ($\alpha_{\text{bois}} \approx 2,27 \times 10^{-7}\,\text{m}^2/\text{s}$), la chaleur se propage beaucoup plus loin le long du manche métallique. A $t = 600\,\text{s}$, la température reste nettement supérieure à la température ambiante ($21\,^\circ\text{C}$) sur une grande partie du manche en inox, alors qu'elle redescend rapidement vers $21\,^\circ\text{C}$ dès les premiers centimètres pour le bois. Cela explique physiquement pourquoi le manche d'une cuillère en métal devient chaud au toucher alors que celui en bois reste tiède.
+  \item \textbf{Cohérence des schémas numériques :} le schéma explicite (contraint par le pas de temps de stabilité) et le schéma implicite (résolu par la méthode itérative de Jacobi) donnent les mêmes résultats, validant l'implémentation des conditions aux limites de Dirichlet et du stockage creux.
+\end{itemize}
+
 \section{Reproductibilité}
-% Commandes de reproduction, endroit où retrouver le code source, dépendances Python
-Le code source pour la résolution numérique est disponible dans \href{https://github.com/pauline-wierzbicki/cs2-2026-dm-soupe}{ce dépôt GitHub}. \\
-Le code source de ce rapport, en \LaTeX, s'y trouve également.
+Le code source pour la résolution numérique est disponible dans \href{https://github.com/pauline-wierzbicki/cs2-2026-dm-soupe}{ce dépôt GitHub}. 
+Les résultats sont obtenus via le script python nommé chaleur.py. Il peut être exécuté en utilisant la commande python3 chaleur.py dans un terminal, à condition d'avoir les bibliothèques suivantes :
+\begin{itemize}
+  \item Numpy
+  \item Matplotlib.pyplot
+  \item Scipy
+\end{itemize}
+
+Les paramètres choisis correspondent à mon problème, mais il est possible de les changer. Ils sont donnés comme variables globales au début du script.
+
+Le code source de ce rapport, en \LaTeX, se trouve également sur GitHub.
+
+\section{Conclusion}
+\label{sec:conclusion}
+% Bilan, limites et perspectives.
+Ce travail a permis de modéliser et de simuler la diffusion de la chaleur dans le manche d'une cuillère en une dimension d'espace et de temps, en comparant l'inox et le bois sur une durée de $600\,\text{s}$.
+Les résultats confirment que la différence marquée de diffusivité thermique explique pourquoi la chaleur se diffuse rapidement le long du manche métallique tout en restant confinée près de la source chaude dans le cas du bois.
+
+Sur le plan numérique, l'utilisation du stockage creux CSR et des schémas explicite et implicite (avec résolution itérative par Jacobi, dont la convergence est assurée par la dominance diagonale stricte de la matrice du système) permet d'obtenir des profils cohérents tout en maîtrisant l'empreinte mémoire.
+
+Le modèle présente toutefois plusieurs limites : l'approche est unidimensionnelle, la soupe est supposée à température constante ($80\,^\circ\text{C}$) sans refroidissement, et les conditions de Dirichlet ne tiennent pas compte des échanges avec l'air ambiant ni du chauffage indirect par la vapeur.
+
+Des perspectives naturelles consisteraient à introduire des conditions aux limites plus réalistes, à étudier l'évolution dans le temps (et pas seulement à $t = T$), ou à comparer d'autres méthodes itératives comme Gauss-Seidel et la relaxation.
 
 \section{Déclaration d'assistance par IA}
 Dans le cadre de ce devoir, je déclare avoir eu recours à une assistance par IA
@@ -247,9 +389,8 @@ J'ai également utilisé ces outils pour identifier des sources documentaires
 sur la diffusivité des matériaux, afin d'obtenir une modélisation
 aussi fidèle que possible au comportement réel.
 
-\section{Conclusion}
-\label{sec:conclusion}
-% Bilan, limites et perspectives.
+Je me suis servie de l'IA pour savoir comment ajouter les contributions des conditions aux bords,
+car dans le cours de Calcul Scientifique 1 nous avons utilisé des conditions aux bords de Dirichlet homogènes nulles.
 
 \section{Bibliographie}
 \label{sec:bibliographie}
