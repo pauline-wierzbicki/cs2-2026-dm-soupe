@@ -58,7 +58,7 @@ Les objectifs de ce devoir maison sont :
 \begin{itemize}
   \item Modéliser le problème de la cuillère par l'équation de la chaleur en une dimension d'espace et de temps
   \item Implémenter cette modélisation en Python, en utilisant un stockage creux de matrices
-  \item Utiliser plusieurs méthodes de résolution (directes, itératives) et vérifier la convergence des méthodes itératives
+  \item Utiliser plusieurs méthodes de résolution (schéma explicite, implicite avec une méthode itérative) et vérifier la convergence pour la méthode itérative
   \item Afficher des résultats sous forme graphique et les expliquer
   \item Comparer les résultats obtenus en modélisant une cuillère en métal, et une cuillère en bois
 \end{itemize}
@@ -154,7 +154,7 @@ $$
 
 Les conditions aux limites de Dirichlet ($u_0^n = T_{\text{soupe}}$ et $u_{N+1}^n = T_{\text{ambiante}}$) sont quant à elles injectées directement dans le second membre des schémas.
 
-Précisons qu'ici, les exposants sur $U$ indiquent l'indice du temps, et non une puissance.
+Précisons qu'ici, les exposants sur $U$ et $b$ indiquent l'indice du temps, et non une puissance.
 
 Par le cours de Calcul scientifique 1, on rappelle que la condition de stabilité pour le schéma explicite est :
 $$0 \le \Delta t \le \frac{(\Delta x)^2}{2 \alpha}$$
@@ -236,7 +236,7 @@ J'ai choisi $N = 100$ et $N + 2$ points pour l'intervalle d'espace discrétisé,
 
 Disons que le manche de la cuillère mesure 20cm, on peut alors choisir $a = 0$ et $b = 0.20$ (mètres).
 
-On aimerait comparer les températures au bout d'un certain temps, pour que la chaleur ait eu le temps de se diffuser dans chaque matériau, c'est pourquoi j'ai choisi $T = 600 secondes$, ce qui équivaut à 10 minutes.
+On aimerait comparer les températures au bout d'un certain temps, pour que la chaleur ait eu le temps de se diffuser dans chaque matériau, c'est pourquoi j'ai choisi $T = 600$ secondes, ce qui équivaut à 10 minutes.
 
 La fonction delta\_t permet de calculer les pas de temps pour respecter la condition CFL ($0 \le \Delta t \le \frac{(\Delta x)^2}{2 \alpha}$)
 
@@ -270,7 +270,7 @@ Le vecteur $U$ renvoyé correspond donc au vecteur des solutions approchées au 
 \subsection{Schéma Implicite}
 \label{sub:schema_implicite}
 
-Contrairement au schéma explicite \eqref{discretisation:explicite} qui calcule directement $U^{n+1}$ par un produit matrice-vecteur, le schéma d'Euler implicite \eqref{discretisation:implicite} impose de résoudre, à chaque pas de temps un système linéaire de dimension $N \times N$ :
+Contrairement au schéma explicite \eqref{discretisation:explicite} qui calcule directement $U^{n+1}$ par un produit matrice-vecteur, le schéma implicite \eqref{discretisation:implicite} impose de résoudre, à chaque pas de temps un système linéaire de dimension $N \times N$ :
 $$
 K\,U^{n+1} = d^{n+1},
 $$
@@ -319,7 +319,7 @@ Le vecteur $U$ renvoyé par resolution\_implicite correspond ainsi à l'approxim
 \subsection{Stockage Creux CSR}
 \label{sub:CSR}
 
-Comme défini dans le cours, le stockage CSR (\emph{Compressed Row Sparse}) représente une matrice creuse à l'aide de trois vecteurs :
+Comme défini dans le cours, le stockage CSR (\emph{Compressed Sparse Row}) représente une matrice creuse à l'aide de trois vecteurs :
 \begin{itemize}
   \item le vecteur $V$ des valeurs non nulles parcourues de gauche à droite et de haut en bas ;
   \item le vecteur $C$ des indices de colonnes correspondants ;
@@ -358,7 +358,7 @@ Sur la figure \ref{fig:comparaison_methodes}, les deux méthodes (explicite à g
 
 \section{Reproductibilité}
 Le code source pour la résolution numérique est disponible dans \href{https://github.com/pauline-wierzbicki/cs2-2026-dm-soupe}{ce dépôt GitHub}. 
-Il peut être exécuté en utilisant la commande python3 chaleur.py dans un terminal, à condition d'avoir les bibliothèques suivantes :
+Les résultats sont obtenus via le script python nommé chaleur.py. Il peut être exécuté en utilisant la commande python3 chaleur.py dans un terminal, à condition d'avoir les bibliothèques suivantes :
 \begin{itemize}
   \item Numpy
   \item Matplotlib.pyplot
