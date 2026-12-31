@@ -272,7 +272,22 @@ Le vecteur $U$ renvoyé correspond donc au vecteur des solutions approchées au 
 \subsection{Stockage Creux CSR}
 \label{sub:CSR}
 
-% EXPLIQUER FORMAT CSR ET DIRE POUR RELIER AU COURS
+Comme défini dans le cours, le stockage CSR (\emph{Compressed Row Sparse}) représente une matrice creuse à l'aide de trois vecteurs :
+\begin{itemize}
+  \item le vecteur $V$ des valeurs non nulles parcourues de gauche à droite et de haut en bas ;
+  \item le vecteur $C$ des indices de colonnes correspondants ;
+  \item le vecteur $R$ des indices dans $V$ marquant le début de chaque ligne, terminé par le nombre total de coefficients non nuls (\texttt{nnz}).
+\end{itemize}
+
+Cette structure évite de stocker les zéros d'une matrice creuse comme la matrice tridiagonale $A \in \mathbb{R}^{N \times N}$, ce qui réduit l'empreinte mémoire et accélère les opérations d'algèbre linéaire.
+
+Dans notre implémentation Python, nous n'assemblons pas ces trois vecteurs à la main : nous déléguons cette représentation à scipy.sparse en précisant format="csr".
+
+Concrètement :
+\begin{itemize}
+  \item \texttt{sps.eye(N, format="csr")} et \texttt{sps.diags([1, -2, 1], [-1, 0, 1], shape=(N, N), format="csr")} construisent directement les matrices au format CSR ;
+  \item M = (I + r * A).tocsr() est également conservé au format CSR afin d'effectuer efficacement le produit matrice-vecteur à chaque pas de temps.
+\end{itemize}
 
 \section{Résultats numériques}
 \label{sec:resultats_numeriques}
