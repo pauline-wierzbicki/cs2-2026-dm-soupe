@@ -1,7 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy import sparse as sps
-from scipy.sparse import linalg as spla
 
 a = 0
 b = 0.20  # Une cuillère fait approximativement 20cm donc 0.20m
