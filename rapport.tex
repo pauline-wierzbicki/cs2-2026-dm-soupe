@@ -114,7 +114,7 @@ En se servant du cours de Calcul scientifique 1, nous trouvons deux discrétisat
 
 \begin{equation}
 \label{discretisation:explicite}
-  U^{n+1} = (Id + \frac{\alpha \Delta t}{(\Delta x)^2} A)U^n
+  U^{n+1} = (Id + \frac{\alpha \Delta t}{(\Delta x)^2} A)U^n + b^n
   \tag{$D_{\text{exp}}$}
 \end{equation}
 
@@ -122,25 +122,25 @@ et
 
 \begin{equation}
 \label{discretisation:implicite}
-  (Id - \frac{\alpha \Delta t}{(\Delta x)^2} A)U^{n+1} = U^n
+  (Id - \frac{\alpha \Delta t}{(\Delta x)^2} A)U^{n+1} = U^n + b^{n+1}
   \tag{$D_{\text{imp}}$}
 \end{equation}
 
-Soit $N$ le nombre d'intervalles de notre maillage en espace, avec le pas $\Delta x = \frac{b-a}{N}$. 
+Soit $N + 2$ le nombre de points de notre maillage en espace, avec le pas $\Delta x = \frac{b-a}{N+1}$. 
 Notons $u_i^n \approx u(x_i, t_n)$ l'approximation de la température au nœud d'espace $x_i = a + i\Delta x$ et au temps $t_n = n\Delta t$.
 
-Le vecteur des températures intérieures $U^n$ de taille $N-1$ s'écrit :
+Le vecteur des températures intérieures $U^n$ de taille $N$ s'écrit :
 $$
 U^n =
 \begin{pmatrix}
 u_1^n \\
 u_2^n \\
 \vdots \\
-u_{N-1}^n
+u_N^n
 \end{pmatrix}
 $$
 
-La matrice $A$ de taille $(N-1) \times (N-1)$ est la matrice tridiagonale associée aux points intérieurs :
+La matrice $A$ de taille $N \times N$ est la matrice tridiagonale associée aux points intérieurs :
 $$
 A = 
 \begin{pmatrix}
@@ -152,7 +152,7 @@ A =
 \end{pmatrix}
 $$
 
-Les conditions aux limites de Dirichlet ($u_0^n = T_{\text{soupe}}$ et $u_N^n = T_{\text{ambiante}}$) sont quant à elles injectées directement dans le second membre des schémas.
+Les conditions aux limites de Dirichlet ($u_0^n = T_{\text{soupe}}$ et $u_{N+1}^n = T_{\text{ambiante}}$) sont quant à elles injectées directement dans le second membre des schémas.
 
 Précisons qu'ici, les exposants sur $U$ indiquent l'indice du temps, et non une puissance.
 
@@ -185,7 +185,7 @@ et $c$ sa capacité thermique massique.
   \label{tab:proprietes_thermiques}
   \begin{tabular}{|l|c|c|c|c|}
     \hline
-    \textbf{Matériau} & \textbf{Masse volumique $\rho$} & \textbf{Conductivité $k$} & \textbf{Capacité massique $c$} & \textbf{Diffusivité $\alpha$} \\
+    \textbf{Matériau} & \textbf{Masse volumique $\rho$} & \textbf{Conductivité $\lambda$} & \textbf{Capacité massique $c$} & \textbf{Diffusivité $\alpha$} \\
      & ($\text{kg}/\text{m}^3$) & ($\text{W}\cdot\text{m}^{-1}\cdot\text{K}^{-1}$) & ($\text{J}\cdot\text{kg}^{-1}\cdot\text{K}^{-1}$) & ($\text{m}^2/\text{s}$) \\
     \hline
     Inox & $7\,900$ & $15$ & $500$ & $\approx 3,80 \times 10^{-6}$ \\
@@ -230,13 +230,61 @@ Les choix de conditions aux limites et initiale expliqués à la section \ref{se
 \label{sec:implementation_python}
 % Discrétisation, schémas explicite/implicite, stockage CSR, solveurs (LU, Jacobi, Gauss-Seidel).
 
+Pour implémenter ce problème en Python, il nous faut discrétiser l'intervalle d'espace et l'intervalle de temps.
+On utilse alors la fonction linspace de Numpy pour fractionner l'intervalle d'espace en sous-intervalles réguliers.
+J'ai choisi $N = 100$ et $N + 2$ points pour l'intervalle d'espace discrétisé, mais le choix de $N$ est libre : plus $N$ est grand, plus la discrétisation sera fine.
+
+Disons que le manche de la cuillère mesure 20cm, on peut alors choisir $a = 0$ et $b = 0.20$ (mètres).
+
+On aimerait comparer les températures au bout d'un certain temps, pour que la chaleur ait eu le temps de se diffuser dans chaque matériau, c'est pourquoi j'ai choisi $T = 600 secondes$, ce qui équivaut à 10 minutes.
+
+La fonction delta\_t permet de calculer les pas de temps pour respecter la condition CFL ($0 \le \Delta t \le \frac{(\Delta x)^2}{2 \alpha}$)
+
+\subsection{Schéma Explicite}
+
+Regardons pas à pas ce que fait la fonction resolution\_explicite :
+
+On commence par discrétiser l'espace $[a,b]$ en $N + 2$ points régulièrement espacés, avec un pas d'espace $\Delta x$ que l'on retrouve en prenant la différence entre un point et le point qui le précède.
+
+Ensuite, on calcule le pas de temps $\Delta t$ à l'aide de la fonction delta\_t, pour respecter la condition CFL.
+
+Il est nécessaire de faire assez d'itérations pour arriver à l'instant $T$ voulu, alors on calcule nbi, le nombre d'itérations, en divisant $T$ par notre $\Delta t$ et en arrondissant à l'entier supérieur.
+
+On doit ensuite assembler la matrice creuse $M = Id + rA$ au format CSR (La description de ce format de stockage creux se trouve dans la partie \ref{sub:CSR}), \\
+Où $r = \frac{\alpha \Delta t}{(\Delta x)^2}$ et $A$ est une matrice tridiagonale de taille $N \times N$. 
+
+$M$ représente la matrice avec laquelle on va effectuer le produit matrice-vecteur avec $U$, pour obtenir le vecteur $U$ mis à jour, en suivant le schéma explicite \eqref{discretisation:explicite}.
+
+On initialise le vecteur initial avec les conditions initiales, et en donnant les conditions aux bords :
+\begin{itemize}
+  \item Le bord gauche, $a$, est plongé dans la soupe. Il est donc à 80°C
+  \item Le bord droit, $b$, est à température ambiante, donc à 21°C 
+  \item Le manche, au départ, est entièrement à température ambiante, donc à 21°C 
+\end{itemize}
+
+Finalement, il suffit de faire une boucle constituée de nbi itérations, en mettant à jour le vecteur des solutions $U$ à chaque pas de temps.
+Il ne faut pas oublier de faire entrer en jeu les conditions aux bords en ajoutant le vecteur rhs\_bord au produit matrice-vecteur.
+
+Le vecteur $U$ renvoyé correspond donc au vecteur des solutions approchées au temps $T$.
+
+\subsection{Schéma Implicite}
+
+\subsection{Stockage Creux CSR}
+\label{sub:CSR}
+
+% EXPLIQUER FORMAT CSR ET DIRE POUR RELIER AU COURS
+
 \section{Résultats numériques}
 \label{sec:resultats_numeriques}
 % Profils de température, comparaison des performances des solveurs, analyse de sensibilité.
 
 \section{Reproductibilité}
 % Commandes de reproduction, endroit où retrouver le code source, dépendances Python
-Le code source pour la résolution numérique est disponible dans \href{https://github.com/pauline-wierzbicki/cs2-2026-dm-soupe}{ce dépôt GitHub}. \\
+Le code source pour la résolution numérique est disponible dans \href{https://github.com/pauline-wierzbicki/cs2-2026-dm-soupe}{ce dépôt GitHub}. 
+Il peut être exécuté en utilisant la commande python3 chaleur.py dans un terminal.
+
+Les paramètres choisis correspondent à mon problème, mais il est possible de les changer. Ils sont donnés comme variables globales au début du script.
+
 Le code source de ce rapport, en \LaTeX, s'y trouve également.
 
 \section{Déclaration d'assistance par IA}
@@ -246,6 +294,9 @@ pour reformuler certains passages dans un registre plus formel.
 J'ai également utilisé ces outils pour identifier des sources documentaires
 sur la diffusivité des matériaux, afin d'obtenir une modélisation
 aussi fidèle que possible au comportement réel.
+
+Je me suis servie de l'IA pour savoir comment ajouter les contributions des conditions aux bords,
+car dans le cours de Calcul Scientifique 1 nous avons utilisé des conditions aux bords de Dirichlet homogènes nulles.
 
 \section{Conclusion}
 \label{sec:conclusion}
