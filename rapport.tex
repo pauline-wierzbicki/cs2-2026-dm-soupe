@@ -268,6 +268,53 @@ Il ne faut pas oublier de faire entrer en jeu les conditions aux bords en ajouta
 Le vecteur $U$ renvoyé correspond donc au vecteur des solutions approchées au temps $T$.
 
 \subsection{Schéma Implicite}
+\label{sub:schema_implicite}
+
+Contrairement au schéma explicite \eqref{discretisation:explicite} qui calcule directement $U^{n+1}$ par un produit matrice-vecteur, le schéma d'Euler implicite \eqref{discretisation:implicite} impose de résoudre, à chaque pas de temps un système linéaire de dimension $N \times N$ :
+$$
+K\,U^{n+1} = d^{n+1},
+$$
+où l'on a posé $r = \frac{\alpha\,\Delta t}{(\Delta x)^2}$, la matrice creuse au format CSR
+$$
+K = \mathrm{Id}_N - r\,A,
+$$
+et le second membre regroupant l'état intérieur précédent et la contribution des conditions aux limites de Dirichlet :
+$$
+d^{n+1} = U^n + b^{n+1}.
+$$
+
+L'avantage majeur de ce schéma est sa stabilité inconditionnelle en temps : le pas de temps $\Delta t = T / \texttt{nt}$ n'est plus limité par la condition de stabilité du schéma explicite, ce qui permet de choisir librement le nombre de pas de temps \texttt{nt} (en contrepartie d'un coût calculatoire supérieur à chaque itération temporelle dû à la résolution du système linéaire).
+
+Dans notre implémentation en Python, nous résolvons ce système à chaque pas de temps par la méthode itérative de Jacobi. 
+En reprenant la décomposition du cours pour un système $K\,x = b$ (avec $M = D$, la diagonale de $K$, et $N = E + F = D - K$, la partie hors diagonale), la suite des itérés est définie par :
+$$
+x^{(k+1)} = D^{-1}(E + F)\,x^{(k)} + D^{-1}b.
+$$
+Concrètement, la fonction \texttt{jacobi} :
+\begin{itemize}
+  \item conserve la matrice \texttt{K} au format creux CSR et effectue le produit \texttt{EF.dot(x)} sans passer en matrice dense ;
+  \item initialise l'algorithme avec l'état intérieur courant (\texttt{x0 = U[1:-1]}), ce qui fournit un point de départ déjà proche de la solution recherchée à chaque pas de temps ;
+  \item s'arrête dès que l'écart entre deux itérés successifs vérifie $\|x^{(k+1)} - x^{(k)}\|_\infty < \texttt{tol}$ (avec $\texttt{tol} = 10^{-8}$), ou lorsqu'un nombre maximal d'itérations max\_iter est atteint.
+\end{itemize}
+
+La matrice $K = \mathrm{Id}_N - r\,A \in \mathbb{R}^{N \times N}$, avec $r = \frac{\alpha\,\Delta t}{(\Delta x)^2} > 0$, est une matrice tridiagonale dont les coefficients valent $k_{ii} = 1 + 2r$ sur la diagonale principale et $k_{i,i-1} = k_{i,i+1} = -r$ sur les deux codiagonales (les autres entrées étant nulles). 
+
+$$
+K =
+\begin{pmatrix}
+1 + 2r & -r     & 0      & \cdots & 0 \\
+-r     & 1 + 2r & -r     & \ddots & \vdots \\
+0      & -r     & 1 + 2r & \ddots & 0 \\
+\vdots & \ddots & \ddots & \ddots & -r \\
+0      & \cdots & 0      & -r     & 1 + 2r
+\end{pmatrix}
+$$
+
+Comme $r > 0$, on a $|k_{ii}| = 1 + 2r$ sur chaque ligne $i \in \{1,\dots,N\}$. Pour les lignes intérieures ($2 \le i \le N-1$), la somme des valeurs absolues des termes hors diagonale vaut $|k_{i,i-1}| + |k_{i,i+1}| = 2r$, ce qui donne $|k_{ii}| = 1 + 2r > 2r = \sum_{j \neq i} |k_{ij}|$. 
+
+Aux extrémités ($i = 1$ et $i = N$), il n'y a qu'un seul coefficient hors diagonale de module $r$, d'où $|k_{1,1}| = 1 + 2r > r$ et $|k_{N,N}| = 1 + 2r > r$. La matrice $K$ est donc à diagonale strictement dominante pour tout $r > 0$, ce qui garantit la convergence de la méthode de Jacobi d'après le théorème du cours.
+
+Le vecteur $U$ renvoyé par resolution\_implicite correspond ainsi à l'approximation de la température le long du manche à l'instant final $T$.
 
 \subsection{Stockage Creux CSR}
 \label{sub:CSR}
@@ -285,7 +332,7 @@ Dans notre implémentation Python, nous n'assemblons pas ces trois vecteurs à l
 
 Concrètement :
 \begin{itemize}
-  \item \texttt{sps.eye(N, format="csr")} et \texttt{sps.diags([1, -2, 1], [-1, 0, 1], shape=(N, N), format="csr")} construisent directement les matrices au format CSR ;
+  \item sps.eye(N, format="csr") et sps.diags([1, -2, 1], [-1, 0, 1], shape=(N, N), format="csr") construisent directement les matrices au format CSR ;
   \item M = (I + r * A).tocsr() est également conservé au format CSR afin d'effectuer efficacement le produit matrice-vecteur à chaque pas de temps.
 \end{itemize}
 
@@ -293,23 +340,34 @@ Concrètement :
 \label{sec:resultats_numeriques}
 % Profils de température, comparaison des performances des solveurs, analyse de sensibilité.
 
-En utilisant le schéma explicite, nous avons obtenu ce graphe :
+Comparons les résultats obtenus par les deux méthodes :
 
 \begin{figure}[ht]
   \centering
-  \includegraphics[width=\textwidth]{images/temperatures.png}
-  \caption{Température en fonction de la position sur le manche (Schéma Explicite)}
-  \label{fig:graphe_temp_explicite}
+  \includegraphics[width=\textwidth]{images/comparaison_methodes.png}
+  \caption{Comparaison des méthodes explicite et implicite avec Jacobi}
+  \label{fig:comparaison_methodes}
 \end{figure}
 
+Sur la figure \ref{fig:comparaison_methodes}, les deux méthodes (explicite à gauche et implicite avec Jacobi à droite) produisent des profils de température très proches à $t = 600\,\text{s}$ :
+
+\begin{itemize}
+  \item \textbf{Effet du matériau (inox vs bois) :} la diffusivité thermique de l'inox ($\alpha_{\text{métal}} \approx 3,80 \times 10^{-6}\,\text{m}^2/\text{s}$) étant environ 17 fois plus élevée que celle du bois ($\alpha_{\text{bois}} \approx 2,27 \times 10^{-7}\,\text{m}^2/\text{s}$), la chaleur se propage beaucoup plus loin le long du manche métallique. A $t = 600\,\text{s}$, la température reste nettement supérieure à la température ambiante ($21\,^\circ\text{C}$) sur une grande partie du manche en inox, alors qu'elle redescend rapidement vers $21\,^\circ\text{C}$ dès les premiers centimètres pour le bois. Cela explique physiquement pourquoi le manche d'une cuillère en métal devient chaud au toucher alors que celui en bois reste tiède.
+  \item \textbf{Cohérence des schémas numériques :} le schéma explicite (contraint par le pas de temps de stabilité) et le schéma implicite (résolu par la méthode itérative de Jacobi) donnent les mêmes résultats, validant l'implémentation des conditions aux limites de Dirichlet et du stockage creux.
+\end{itemize}
+
 \section{Reproductibilité}
-% Commandes de reproduction, endroit où retrouver le code source, dépendances Python
 Le code source pour la résolution numérique est disponible dans \href{https://github.com/pauline-wierzbicki/cs2-2026-dm-soupe}{ce dépôt GitHub}. 
-Il peut être exécuté en utilisant la commande python3 chaleur.py dans un terminal.
+Il peut être exécuté en utilisant la commande python3 chaleur.py dans un terminal, à condition d'avoir les bibliothèques suivantes :
+\begin{itemize}
+  \item Numpy
+  \item Matplotlib.pyplot
+  \item Scipy
+\end{itemize}
 
 Les paramètres choisis correspondent à mon problème, mais il est possible de les changer. Ils sont donnés comme variables globales au début du script.
 
-Le code source de ce rapport, en \LaTeX, s'y trouve également.
+Le code source de ce rapport, en \LaTeX, se trouve également sur GitHub.
 
 \section{Déclaration d'assistance par IA}
 Dans le cadre de ce devoir, je déclare avoir eu recours à une assistance par IA
