@@ -83,6 +83,7 @@ def jacobi(K, b, x0, tol=1e-8, max_iter=1000):
 
         x = x_next
 
+    print("Jacobi n'a pas convergé avant max_iter\n")
     return x
 
 """ 
