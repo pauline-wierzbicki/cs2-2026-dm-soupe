@@ -80,17 +80,17 @@ Avec $ x \in [a,b] \subset \mathbb{R} $ et $ t \in [0,T] \subset \mathbb{R}^+ $
 Le choix de la 1D en espace s'explique par le fait que le manche d'une cuillère peut être apparenté à une barre,
 et donc à un problème en une dimension d'espace.
 
-Pour compléter l'équation (\ref{eq:diffusion}), nous devons spécifier une condition initale ainsi que des conditions aux limites.
+Pour compléter l'équation (\ref{eq:diffusion}), nous devons spécifier une condition initiale ainsi que des conditions aux limites.
 Nous utiliserons une condition initiale constante, en partant du principe que le manche de la cuillère, 
 au moment d'être immergé dans la soupe, est à température ambiante (disons 21°C).
 
 Pour ce qui est des conditions aux limites, nous utiliserons celles de Dirichlet, qui consistent à fixer une température
-constante à chaque bords. 
+constante à chaque bord. 
 Le bout du manche immergé aura une température égale à celle de la soupe (disons 80°C), 
 et le bout exposé à l'air aura la même température que la condition initiale tout du long (21°C pour la température ambiante).
 
 Le choix de conditions aux limites de Dirichlet est un peu simpliste.
-En effet, elles ne représentent pas completement la réalité, car les vapeurs chaudes émanées par la soupe chauffent indirectement le manche.
+En effet, elles ne représentent pas complètement la réalité, car les vapeurs chaudes émanées par la soupe chauffent indirectement le manche.
 Nous ne nous intéresserons uniquement au phénomène de diffusion dans le manche par le contact d'une source chaude (ici la soupe), qui 
 ne refroidit pas dans le temps.
 
@@ -224,14 +224,14 @@ quant au fait que la cuillère en bois est moins chaude que la cuillère en mét
 \end{cases}
 \end{equation}
 
-Les choix de conditions aux limites et initiale expliqués à la section \ref{sec:formulation_mathematique} ont été appliqués.
+Les choix des conditions aux limites et de la condition initiale, expliqués à la section \ref{sec:formulation_mathematique}, ont été appliqués.
 
 \section{Implémentation Python}
 \label{sec:implementation_python}
 % Discrétisation, schémas explicite/implicite, stockage CSR, solveurs (LU, Jacobi, Gauss-Seidel).
 
 Pour implémenter ce problème en Python, il nous faut discrétiser l'intervalle d'espace et l'intervalle de temps.
-On utilse alors la fonction linspace de Numpy pour fractionner l'intervalle d'espace en sous-intervalles réguliers.
+On utilise alors la fonction linspace de Numpy pour fractionner l'intervalle d'espace en sous-intervalles réguliers.
 J'ai choisi $N = 100$ et $N + 2$ points pour l'intervalle d'espace discrétisé, mais le choix de $N$ est libre : plus $N$ est grand, plus la discrétisation sera fine.
 
 Disons que le manche de la cuillère mesure 20cm, on peut alors choisir $a = 0$ et $b = 0.20$ (mètres).
